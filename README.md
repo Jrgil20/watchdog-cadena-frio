@@ -39,7 +39,7 @@ firmware/        (pendiente, agy)
 
 ## Documentos
 
-- `docs/Especificación_Técnica_y_Guía_de_Armado_-_Watchdog_de_Cadena_de_Frío.md` — spec original
+- `docs/especificacion-tecnica.md` / `.pdf` — spec original
 - `docs/diagrama_protoboard.html` — guía visual de conexiones en protoboard
 - `docs/wokwi_diagram.json` — diagrama importable en wokwi.com (DHT22, relé, LED de carga, buzzer)
 
