@@ -5,15 +5,18 @@
 namespace {
 
 constexpr uint16_t ST7123_REG_MAX_X          = 0x0005;
+constexpr uint16_t ST7123_REG_MAX_TOUCHES    = 0x0009;
 constexpr uint16_t ST7123_REG_ADV_TOUCH_INFO = 0x0010;
 constexpr uint8_t  ST7123_HEADER_BYTES       = 4;
 constexpr uint8_t  ST7123_TOUCH_STRIDE       = 7;
+constexpr uint8_t  ST7123_MAX_TOUCHES        = 10;
 constexpr uint8_t  ST7123_TOUCH_VALID        = 0x80;
 constexpr uint8_t  ST7123_COORD_HIGH_MASK    = 0x3F;
 
 bool touchReady = false;
 uint16_t touchMaxX = LCD_WIDTH;
 uint16_t touchMaxY = LCD_HEIGHT;
+uint8_t touchMaxPoints = 5;
 
 bool st7123ReadReg16(uint16_t reg, uint8_t *out, uint8_t len) {
   Wire.beginTransmission(TOUCH_I2C_ADDR);
@@ -52,6 +55,11 @@ bool touchInit() {
     return false;
   }
 
+  uint8_t pts = 0;
+  if (st7123ReadReg16(ST7123_REG_MAX_TOUCHES, &pts, 1) && pts >= 1 && pts <= ST7123_MAX_TOUCHES) {
+    touchMaxPoints = pts;
+  }
+
   uint8_t resBuf[4] = {0};
   if (st7123ReadReg16(ST7123_REG_MAX_X, resBuf, sizeof(resBuf))) {
     uint16_t mx = (static_cast<uint16_t>(resBuf[0]) << 8) | resBuf[1];
@@ -62,8 +70,8 @@ bool touchInit() {
     }
   }
 
-  Serial.printf("[TOUCH] ST7123 0x%02X detected (max=%ux%u)\n",
-                TOUCH_I2C_ADDR, touchMaxX, touchMaxY);
+  Serial.printf("[TOUCH] ST7123 0x%02X detected (max=%ux%u, pts=%u)\n",
+                TOUCH_I2C_ADDR, touchMaxX, touchMaxY, touchMaxPoints);
   return true;
 }
 
@@ -73,9 +81,10 @@ TouchPoint touchReadPoint() {
     return pt;
   }
 
-  // Reading from 0x0010 through point 0 (4 header + 7 point bytes) also clears INT.
-  uint8_t buf[ST7123_HEADER_BYTES + ST7123_TOUCH_STRIDE] = {0};
-  if (!st7123ReadReg16(ST7123_REG_ADV_TOUCH_INFO, buf, sizeof(buf))) {
+  // ST7123 clears its latched touch report/INT only when the full table (4 + maxPts * 7) is read.
+  uint8_t buf[ST7123_HEADER_BYTES + ST7123_MAX_TOUCHES * ST7123_TOUCH_STRIDE] = {0};
+  uint8_t readLen = ST7123_HEADER_BYTES + touchMaxPoints * ST7123_TOUCH_STRIDE;
+  if (!st7123ReadReg16(ST7123_REG_ADV_TOUCH_INFO, buf, readLen)) {
     return pt;
   }
 
@@ -102,6 +111,5 @@ TouchPoint touchReadPoint() {
   pt.pressed = true;
   pt.x = static_cast<int16_t>(mappedX);
   pt.y = static_cast<int16_t>(mappedY);
-  Serial.printf("[TOUCH] x=%d y=%d (raw=%u,%u)\n", pt.x, pt.y, rawX, rawY);
   return pt;
 }

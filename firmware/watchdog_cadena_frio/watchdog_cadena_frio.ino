@@ -30,6 +30,7 @@ bool errorSensorActivo = false;
 
 String pinIngresado = "";
 bool pinRechazado = false;
+bool touchWasPressed = false;
 
 static void releSeguro() {
   digitalWrite(PIN_RELE, LOW);
@@ -52,6 +53,7 @@ static void transicionarAlarma(unsigned long ahoraMs) {
   releCorteEmergencia();
   pinIngresado = "";
   pinRechazado = false;
+  touchWasPressed = false;
 
   audioSetAlarm(true, ahoraMs);
   uiDrawStateScreen(estadoActual, tempActual, humActual, enSobretemp,
@@ -92,12 +94,13 @@ static void validarPin(unsigned long ahoraMs) {
 }
 
 static void procesarTecladoTactil(unsigned long ahoraMs) {
-  if (ahoraMs - ultimoTouchMs < TOUCH_DEBOUNCE_MS) {
+  TouchPoint pt = touchReadPoint();
+  if (!pt.pressed) {
+    touchWasPressed = false;
     return;
   }
 
-  TouchPoint pt = touchReadPoint();
-  if (!pt.pressed) {
+  if (touchWasPressed || (ahoraMs - ultimoTouchMs < TOUCH_DEBOUNCE_MS)) {
     return;
   }
 
@@ -106,7 +109,11 @@ static void procesarTecladoTactil(unsigned long ahoraMs) {
     return;
   }
 
+  touchWasPressed = true;
   ultimoTouchMs = ahoraMs;
+  Serial.printf("[TOUCH] x=%d y=%d action=%u digit=%c\n",
+                pt.x, pt.y, static_cast<unsigned>(ev.action),
+                ev.digit ? ev.digit : '-');
 
   if (ev.action == KEY_DIGIT) {
     if (pinIngresado.length() < PIN_MAX_LEN) {
