@@ -260,11 +260,14 @@ bool drawNormalReadings(float tempC, float humPct, bool force) {
 }
 
 bool drawNormalBanner(bool enSobretemp, unsigned long elapsedSobretempMs,
-                      bool sensorError, bool force) {
-  int mode = 0;
+                      bool sensorError, unsigned long graceRemainingMs, bool force) {
+  int mode = 0; // 0=ok, 1=pre-alert, 2=sensor-error, 3=post-pin-grace
   unsigned long remainingSec = 0;
   if (sensorError) {
     mode = 2;
+  } else if (graceRemainingMs > 0) {
+    mode = 3;
+    remainingSec = (graceRemainingMs + 999UL) / 1000UL;
   } else if (enSobretemp) {
     mode = 1;
     unsigned long remMs = (elapsedSobretempMs < TIEMPO_ANOMALIA_MS)
@@ -273,7 +276,8 @@ bool drawNormalBanner(bool enSobretemp, unsigned long elapsedSobretempMs,
     remainingSec = (remMs + 999UL) / 1000UL;
   }
 
-  if (!force && mode == lastBannerMode && (mode != 1 || remainingSec == lastPreAlertSec)) {
+  if (!force && mode == lastBannerMode &&
+      ((mode != 1 && mode != 3) || remainingSec == lastPreAlertSec)) {
     return false;
   }
 
@@ -288,6 +292,9 @@ bool drawNormalBanner(bool enSobretemp, unsigned long elapsedSobretempMs,
   } else if (mode == 2) {
     bg = COL_RED_DARK;
     border = COL_RED;
+  } else if (mode == 3) {
+    bg = COL_CARD_NORMAL;
+    border = COL_CYAN;
   }
 
   gfx->fillRoundRect(16, 342, 288, 96, 10, bg);
@@ -296,6 +303,11 @@ bool drawNormalBanner(bool enSobretemp, unsigned long elapsedSobretempMs,
   if (mode == 2) {
     drawCenteredText("ERROR SENSOR DHT11", LCD_WIDTH / 2, 366, 2, COL_WHITE, bg);
     drawCenteredText("VERIFICAR CABLE IO46", LCD_WIDTH / 2, 398, 2, COL_AMBER, bg);
+  } else if (mode == 3) {
+    char msg[32];
+    snprintf(msg, sizeof(msg), "VIGILANCIA EN %lu s", remainingSec);
+    drawCenteredText("DESBLOQUEADO (GRACIA)", LCD_WIDTH / 2, 364, 2, COL_CYAN, bg);
+    drawCenteredText(msg, LCD_WIDTH / 2, 398, 2, COL_WHITE, bg);
   } else if (mode == 1) {
     char msg[32];
     snprintf(msg, sizeof(msg), "CORTE EN %lu s", remainingSec);
@@ -449,7 +461,8 @@ bool uiInit() {
 
 void uiDrawStateScreen(EstadoSistema estado, float tempC, float humPct,
                        bool enSobretemp, unsigned long elapsedSobretempMs,
-                       bool sensorError, const String &pinMask, bool pinRejected) {
+                       bool sensorError, const String &pinMask, bool pinRejected,
+                       unsigned long graceRemainingMs) {
   if (!displayReady) {
     return;
   }
@@ -478,7 +491,7 @@ void uiDrawStateScreen(EstadoSistema estado, float tempC, float humPct,
     drawCenteredText("RELE 5V: ACTIVO - NC", LCD_WIDTH / 2, 272, 2, COL_GREEN, COL_CARD_NORMAL);
     drawCenteredText("DESBLOQUEO FISICO: PIN", LCD_WIDTH / 2, 300, 1, COL_GRAY, COL_CARD_NORMAL);
 
-    drawNormalBanner(enSobretemp, elapsedSobretempMs, sensorError, true);
+    drawNormalBanner(enSobretemp, elapsedSobretempMs, sensorError, graceRemainingMs, true);
     drawCenteredText("RNF-01: SIN WIFI / BT / WEB", LCD_WIDTH / 2, 456, 1, COL_GRAY, COL_BG_NORMAL);
   } else {
     lastAlarmTemp = "";
@@ -502,12 +515,13 @@ void uiDrawStateScreen(EstadoSistema estado, float tempC, float humPct,
 }
 
 void uiUpdateNormalDynamic(float tempC, float humPct, bool enSobretemp,
-                           unsigned long elapsedSobretempMs, bool sensorError) {
+                           unsigned long elapsedSobretempMs, bool sensorError,
+                           unsigned long graceRemainingMs) {
   if (!displayReady) {
     return;
   }
   bool dirty = drawNormalReadings(tempC, humPct, false);
-  if (drawNormalBanner(enSobretemp, elapsedSobretempMs, sensorError, false)) {
+  if (drawNormalBanner(enSobretemp, elapsedSobretempMs, sensorError, graceRemainingMs, false)) {
     dirty = true;
   }
   if (dirty) {

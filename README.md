@@ -36,8 +36,8 @@ Monitor autónomo fuera de banda (*out-of-band*) basado en **ESP32-S3** que vigi
 - **Lectura DHT11 (RF-01):** Cada `2000 ms`, validando `isnan(t) || isnan(h)`. No disparar falsos positivos si falla la lectura; registrar en Serial (`115200` baudios) y mostrar aviso de error si falla 3 veces consecutivas.
 - **Detección anti-falsos positivos (RF-02):** `UMBRAL_TEMP_C = 28.0`, `TIEMPO_ANOMALIA_MS = 5000`. Requiere `>= 28.0 °C` continuos durante 5 s para transicionar a `ESTADO_ALARMA_BLOQUEADA`; si desciende antes de los 5 s, reiniciar el contador.
 - **Corte físico y alarma (RF-03):** En `ESTADO_ALARMA_BLOQUEADA`, fijar `PIN_RELE` en `HIGH`, emitir alarma intermitente no bloqueante por `SPEAKER` y mostrar la Vista de Alerta y Bloqueo.
-- **Desbloqueo por PIN (RF-04):** Mantener el bloqueo aunque la temperatura descienda. Teclado táctil con debounce (`200 ms`): `0–9` (máximo 4 dígitos enmascarados con `*`), `BORRAR` y `OK` contra `PIN_CORRECTO = "1234"`.
-- **Interfaz 320×480 sin parpadeo:** Redibujar la pantalla completa solo al cambiar de estado; dentro del mismo estado actualizar únicamente zonas dinámicas (temperatura, humedad, pre-alerta, máscara de PIN).
+- **Desbloqueo por PIN (RF-04):** Mantener el bloqueo aunque la temperatura descienda. Teclado táctil `ST7123` (`0x55`) con detección de soltado y debounce (`120 ms`): `0–9` (máximo 4 dígitos enmascarados con `*`), `BORRAR` y `OK` contra `PIN_CORRECTO = "1234"`. Tras desbloquear, aplica un **período de gracia de `30 s`** antes de re-evaluar sobretemperatura mientras el sensor enfría.
+- **Interfaz 320×480 sin parpadeo:** Driver QSPI nativo (`1L` comandos / `4L` píxeles DMA para `ST77922`) con framebuffer `Arduino_Canvas`; redibuja y vuelca el frame solo ante cambios de estado o valores dinámicos.
 
 ## Documentación de Conexiones
 
@@ -66,4 +66,5 @@ El binario queda precompilado en `firmware/build/` y toda la toolchain (`arduino
 
 - **Arduino Mega `5V` → SOLO** al riel `5V` del relé (`VCC` de bobina) y `COM` de la carga LED.
 - **Arduino Mega `GND` ↔ ESP32-S3 `GND`** obligatoriamente unidos (tierra común).
+- **DHT11 KY-015 → SOLO a `3.3V`** de la ESP32-S3 (pin central `+` al rojo `3.3V`, `S` al negro `IO46`, `-` al verde `GND`).
 - **NUNCA** conectar `5V` a `IO45`, `IO46`, `3.3V` ni a los pines I2C internos (`IO38`/`IO39`).

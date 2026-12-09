@@ -22,9 +22,11 @@ float humActual = NAN;
 
 unsigned long ultimaLecturaMs = 0;
 unsigned long inicioSobretempMs = 0;
+unsigned long inicioGraciaMs = 0;
 unsigned long ultimoTouchMs = 0;
 
 bool enSobretemp = false;
+bool enGraciaPostPin = false;
 uint8_t fallosConsecutivos = 0;
 bool errorSensorActivo = false;
 
@@ -77,14 +79,16 @@ static void validarPin(unsigned long ahoraMs) {
     releSeguro();
     estadoActual = ESTADO_NORMAL;
     enSobretemp = false;
+    enGraciaPostPin = true;
+    inicioGraciaMs = ahoraMs;
     fallosConsecutivos = 0;
     errorSensorActivo = false;
     pinIngresado = "";
     pinRechazado = false;
 
     uiDrawStateScreen(estadoActual, tempActual, humActual, false, 0,
-                      errorSensorActivo, "", false);
-    Serial.println("[PIN] Correcto: alarma detenida, rele IO45=LOW (NC cerrado), ESTADO_NORMAL");
+                      errorSensorActivo, "", false, TIEMPO_GRACIA_POST_PIN_MS);
+    Serial.println("[PIN] Correcto: alarma detenida, rele IO45=LOW, gracia 30 s");
   } else {
     pinIngresado = "";
     pinRechazado = true;
@@ -181,7 +185,19 @@ static void leerSensorDht() {
 }
 
 static void evaluarAnomalia(unsigned long ahoraMs) {
-  if (!isnan(tempActual)) {
+  unsigned long graceRemMs = 0;
+  if (enGraciaPostPin) {
+    unsigned long elapsedGracia = ahoraMs - inicioGraciaMs;
+    if (elapsedGracia >= TIEMPO_GRACIA_POST_PIN_MS) {
+      enGraciaPostPin = false;
+      Serial.println("[FSM] Periodo de gracia finalizado; vigilancia activa");
+    } else {
+      enSobretemp = false;
+      graceRemMs = TIEMPO_GRACIA_POST_PIN_MS - elapsedGracia;
+    }
+  }
+
+  if (!enGraciaPostPin && !isnan(tempActual)) {
     if (tempActual >= UMBRAL_TEMP_C) {
       if (!enSobretemp) {
         enSobretemp = true;
@@ -200,7 +216,8 @@ static void evaluarAnomalia(unsigned long ahoraMs) {
   }
 
   unsigned long elapsed = enSobretemp ? (ahoraMs - inicioSobretempMs) : 0;
-  uiUpdateNormalDynamic(tempActual, humActual, enSobretemp, elapsed, errorSensorActivo);
+  uiUpdateNormalDynamic(tempActual, humActual, enSobretemp, elapsed,
+                        errorSensorActivo, graceRemMs);
 }
 
 void setup() {

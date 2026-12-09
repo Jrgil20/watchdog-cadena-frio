@@ -44,11 +44,12 @@ constexpr int AUDIO_I2S_DOUT      = 15;
 constexpr int AUDIO_I2S_DIN       = 16;
 
 // --- Safety FSM Parameters ---
-constexpr float UMBRAL_TEMP_C               = 28.0f;
-constexpr unsigned long TIEMPO_ANOMALIA_MS  = 5000UL;
-constexpr unsigned long DHT_INTERVAL_MS     = 2000UL;
-constexpr unsigned long TOUCH_DEBOUNCE_MS   = 200UL;
-constexpr unsigned long BEEP_INTERVAL_MS    = 500UL;
+constexpr float UMBRAL_TEMP_C                   = 28.0f;
+constexpr unsigned long TIEMPO_ANOMALIA_MS      = 5000UL;
+constexpr unsigned long TIEMPO_GRACIA_POST_PIN_MS = 30000UL;
+constexpr unsigned long DHT_INTERVAL_MS         = 2000UL;
+constexpr unsigned long TOUCH_DEBOUNCE_MS       = 120UL;
+constexpr unsigned long BEEP_INTERVAL_MS        = 500UL;
 constexpr uint8_t MAX_SENSOR_FAILS          = 3;
 constexpr size_t PIN_MAX_LEN                = 4;
 constexpr char PIN_CORRECTO[]               = "1234";

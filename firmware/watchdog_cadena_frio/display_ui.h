@@ -21,11 +21,13 @@ bool uiInit();
 // Full screen redraw on state transition only (no flicker inside same state).
 void uiDrawStateScreen(EstadoSistema estado, float tempC, float humPct,
                        bool enSobretemp, unsigned long elapsedSobretempMs,
-                       bool sensorError, const String &pinMask, bool pinRejected);
+                       bool sensorError, const String &pinMask, bool pinRejected,
+                       unsigned long graceRemainingMs = 0);
 
 // Partial updates of dynamic zones inside ESTADO_NORMAL.
 void uiUpdateNormalDynamic(float tempC, float humPct, bool enSobretemp,
-                           unsigned long elapsedSobretempMs, bool sensorError);
+                           unsigned long elapsedSobretempMs, bool sensorError,
+                           unsigned long graceRemainingMs = 0);
 
 // Partial updates of dynamic zones inside ESTADO_ALARMA_BLOQUEADA.
 void uiUpdateAlarmDynamic(float tempC, const String &pinMask, bool pinRejected);
