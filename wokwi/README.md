@@ -20,6 +20,10 @@ Wokwi no simula la LCD táctil ni el códec I2S de la CYD, así que aquí el pro
 
 ## Cargar en wokwi.com
 
+Proyecto guardado: <https://wokwi.com/projects/482960920509855745>
+
+Para recrearlo desde cero:
+
 1. Crear proyecto nuevo: <https://wokwi.com/projects/new/esp32-s3>
 2. Pestaña del diagrama → botón de código/JSON → pegar `diagram.json`.
 3. Pestaña `sketch.ino` → pegar el contenido (reemplazar el blink).
