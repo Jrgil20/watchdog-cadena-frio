@@ -2,13 +2,44 @@
 #include "config.h"
 #include <Wire.h>
 
-static bool touchReady = false;
+namespace {
+
+constexpr uint16_t ST7123_REG_MAX_X          = 0x0005;
+constexpr uint16_t ST7123_REG_ADV_TOUCH_INFO = 0x0010;
+constexpr uint8_t  ST7123_HEADER_BYTES       = 4;
+constexpr uint8_t  ST7123_TOUCH_STRIDE       = 7;
+constexpr uint8_t  ST7123_TOUCH_VALID        = 0x80;
+constexpr uint8_t  ST7123_COORD_HIGH_MASK    = 0x3F;
+
+bool touchReady = false;
+uint16_t touchMaxX = LCD_WIDTH;
+uint16_t touchMaxY = LCD_HEIGHT;
+
+bool st7123ReadReg16(uint16_t reg, uint8_t *out, uint8_t len) {
+  Wire.beginTransmission(TOUCH_I2C_ADDR);
+  Wire.write((reg >> 8) & 0xFF);
+  Wire.write(reg & 0xFF);
+  if (Wire.endTransmission(false) != 0) {
+    return false;
+  }
+
+  uint8_t count = Wire.requestFrom(TOUCH_I2C_ADDR, len);
+  if (count != len) {
+    return false;
+  }
+  for (uint8_t i = 0; i < len; ++i) {
+    out[i] = Wire.read();
+  }
+  return true;
+}
+
+} // namespace
 
 bool touchInit() {
   pinMode(TOUCH_INT_PIN, INPUT);
   pinMode(TOUCH_RST_PIN, OUTPUT);
 
-  // Release hardware reset so the ST77922 touch controller responds at 0x55.
+  // Release hardware reset so the integrated ST7123 touch block responds at 0x55.
   digitalWrite(TOUCH_RST_PIN, LOW);
   delay(20);
   digitalWrite(TOUCH_RST_PIN, HIGH);
@@ -16,9 +47,24 @@ bool touchInit() {
 
   Wire.beginTransmission(TOUCH_I2C_ADDR);
   touchReady = (Wire.endTransmission() == 0);
-  Serial.printf("[TOUCH] I2C 0x%02X %s\n", TOUCH_I2C_ADDR,
-                touchReady ? "detected" : "not detected (Serial PIN fallback active)");
-  return touchReady;
+  if (!touchReady) {
+    Serial.printf("[TOUCH] I2C 0x%02X not detected (Serial PIN fallback active)\n", TOUCH_I2C_ADDR);
+    return false;
+  }
+
+  uint8_t resBuf[4] = {0};
+  if (st7123ReadReg16(ST7123_REG_MAX_X, resBuf, sizeof(resBuf))) {
+    uint16_t mx = (static_cast<uint16_t>(resBuf[0]) << 8) | resBuf[1];
+    uint16_t my = (static_cast<uint16_t>(resBuf[2]) << 8) | resBuf[3];
+    if (mx > 0 && my > 0) {
+      touchMaxX = mx;
+      touchMaxY = my;
+    }
+  }
+
+  Serial.printf("[TOUCH] ST7123 0x%02X detected (max=%ux%u)\n",
+                TOUCH_I2C_ADDR, touchMaxX, touchMaxY);
+  return true;
 }
 
 TouchPoint touchReadPoint() {
@@ -27,39 +73,35 @@ TouchPoint touchReadPoint() {
     return pt;
   }
 
-  // Sitronix / ST77922 touch register block uses 16-bit big-endian addressing.
-  // Point 1 starts at 0x0010 (7 bytes: status, x_hi, x_lo, y_hi, y_lo, area, misc).
-  constexpr uint16_t REG_POINT1 = 0x0010;
-  Wire.beginTransmission(TOUCH_I2C_ADDR);
-  Wire.write((REG_POINT1 >> 8) & 0xFF);
-  Wire.write(REG_POINT1 & 0xFF);
-  if (Wire.endTransmission(false) != 0) {
+  // Reading from 0x0010 through point 0 (4 header + 7 point bytes) also clears INT.
+  uint8_t buf[ST7123_HEADER_BYTES + ST7123_TOUCH_STRIDE] = {0};
+  if (!st7123ReadReg16(ST7123_REG_ADV_TOUCH_INFO, buf, sizeof(buf))) {
     return pt;
   }
 
-  uint8_t buf[7] = {0};
-  uint8_t count = Wire.requestFrom(TOUCH_I2C_ADDR, static_cast<uint8_t>(sizeof(buf)));
-  if (count != sizeof(buf)) {
-    return pt;
-  }
-  for (uint8_t i = 0; i < sizeof(buf); ++i) {
-    buf[i] = Wire.read();
-  }
-
-  if ((buf[0] & 0x80) == 0) {
+  const uint8_t *p = buf + ST7123_HEADER_BYTES;
+  if ((p[0] & ST7123_TOUCH_VALID) == 0) {
     return pt;
   }
 
-  int16_t rawX = ((buf[1] & 0x0F) << 8) | buf[2];
-  int16_t rawY = ((buf[3] & 0x0F) << 8) | buf[4];
+  uint16_t rawX = (static_cast<uint16_t>(p[0] & ST7123_COORD_HIGH_MASK) << 8) | p[1];
+  uint16_t rawY = (static_cast<uint16_t>(p[2] & ST7123_COORD_HIGH_MASK) << 8) | p[3];
 
-  if (rawX < 0) rawX = 0;
-  if (rawX >= LCD_WIDTH) rawX = LCD_WIDTH - 1;
-  if (rawY < 0) rawY = 0;
-  if (rawY >= LCD_HEIGHT) rawY = LCD_HEIGHT - 1;
+  int32_t mappedX = (touchMaxX > 0 && touchMaxX != LCD_WIDTH)
+                        ? (static_cast<int32_t>(rawX) * LCD_WIDTH) / touchMaxX
+                        : static_cast<int32_t>(rawX);
+  int32_t mappedY = (touchMaxY > 0 && touchMaxY != LCD_HEIGHT)
+                        ? (static_cast<int32_t>(rawY) * LCD_HEIGHT) / touchMaxY
+                        : static_cast<int32_t>(rawY);
+
+  if (mappedX < 0) mappedX = 0;
+  if (mappedX >= LCD_WIDTH) mappedX = LCD_WIDTH - 1;
+  if (mappedY < 0) mappedY = 0;
+  if (mappedY >= LCD_HEIGHT) mappedY = LCD_HEIGHT - 1;
 
   pt.pressed = true;
-  pt.x = rawX;
-  pt.y = rawY;
+  pt.x = static_cast<int16_t>(mappedX);
+  pt.y = static_cast<int16_t>(mappedY);
+  Serial.printf("[TOUCH] x=%d y=%d (raw=%u,%u)\n", pt.x, pt.y, rawX, rawY);
   return pt;
 }
