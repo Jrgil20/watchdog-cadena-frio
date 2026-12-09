@@ -39,11 +39,27 @@ else
 fi
 
 if [[ -z "$PORT" ]]; then
+  # Prefer Espressif USB VID (303a) so an Arduino Mega (2341) used as 5V PSU is never chosen.
   for dev in /dev/ttyACM* /dev/ttyUSB*; do
-    if [[ -e "$dev" ]]; then
+    [[ -e "$dev" ]] || continue
+    vid_file="/sys/class/tty/$(basename "$dev")/device/../idVendor"
+    if [[ -r "$vid_file" ]] && [[ "$(cat "$vid_file" 2>/dev/null)" == "303a" ]]; then
       PORT="$dev"
       break
     fi
+  done
+fi
+
+if [[ -z "$PORT" ]]; then
+  for dev in /dev/ttyACM* /dev/ttyUSB*; do
+    [[ -e "$dev" ]] || continue
+    vid_file="/sys/class/tty/$(basename "$dev")/device/../idVendor"
+    if [[ -r "$vid_file" ]] && [[ "$(cat "$vid_file" 2>/dev/null)" == "2341" ]]; then
+      echo "Aviso: ignorando Arduino en $dev (VID 2341, solo fuente 5V)."
+      continue
+    fi
+    PORT="$dev"
+    break
   done
 fi
 

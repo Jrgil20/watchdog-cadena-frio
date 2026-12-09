@@ -104,6 +104,20 @@ static const uint8_t st77922_es3c35p_init_operations[] = {
     DELAY, 20,
 };
 
+class ES3C35P_ST77922 : public Arduino_ST77916 {
+public:
+  ES3C35P_ST77922(Arduino_DataBus *bus, int8_t rst, uint8_t r, bool ips, int16_t w, int16_t h)
+      : Arduino_ST77916(bus, rst, r, ips, w, h, 0, 0, 0, 0) {}
+
+protected:
+  void tftInit() override {
+    _bus->sendCommand(ST77916_SWRESET);
+    delay(ST77916_RST_DELAY);
+    _bus->batchOperation(st77922_es3c35p_init_operations, sizeof(st77922_es3c35p_init_operations));
+    invertDisplay(false);
+  }
+};
+
 Arduino_DataBus *bus = nullptr;
 Arduino_GFX *gfx = nullptr;
 bool displayReady = false;
@@ -298,10 +312,7 @@ bool uiInit() {
   digitalWrite(LCD_BL, LOW);
 
   bus = new Arduino_ESP32QSPI(LCD_CS, LCD_SCK, LCD_D0, LCD_D1, LCD_D2, LCD_D3);
-  gfx = new Arduino_ST77916(
-      bus, GFX_NOT_DEFINED, 0, true /* ips */,
-      LCD_WIDTH, LCD_HEIGHT, 0, 0, 0, 0,
-      st77922_es3c35p_init_operations, sizeof(st77922_es3c35p_init_operations));
+  gfx = new ES3C35P_ST77922(bus, GFX_NOT_DEFINED, 0, true /* ips */, LCD_WIDTH, LCD_HEIGHT);
 
   if (!gfx->begin(40000000)) {
     Serial.println("[LCD] ST77922 QSPI begin() failed");
