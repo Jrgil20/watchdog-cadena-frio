@@ -1,0 +1,9 @@
+.DS_Store
+*.swp
+.pio/
+.vscode/
+build/
+node_modules/
+dist/
+.env
+.env.*
