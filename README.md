@@ -1,48 +1,45 @@
-# Watchdog Independiente de Cadena de Frío
+# Watchdog Independiente de Cadena de Frío (ESP32-S3 3.5" Táctil)
 
-Monitor autónomo fuera de banda (ESP32-S3 + LCD táctil 3.5" + DHT11 + relé 5V) que vigila la
-temperatura de una cámara frigorífica y ejecuta un corte físico de emergencia ante
-sobrecalentamiento sostenido. El restablecimiento exige PIN físico en la pantalla táctil.
-Sin Wi-Fi, sin Bluetooth, sin MQTT ni servidores web (RNF-01).
+Monitor autónomo fuera de banda (*out-of-band*) basado en **ESP32-S3** que vigila la temperatura de una cámara fría y ejecuta un corte físico de emergencia (*fail-safe*) mediante un relé 5V ante sobrecalentamiento sostenido, requiriendo desbloqueo físico mediante PIN en pantalla táctil.
 
-**Curso:** Arquitectura del Computador Aplicada
-**Placa:** Hosyond ESP32-S3 3.5" CYD Capacitive Touch (LCDWiki ES3C35P)
+## Restricciones Arquitectónicas Críticas
 
-## Estado
+- **RNF-01 (Aislamiento estricto de red):** Prohibido habilitar Wi-Fi, Bluetooth, servidores web, APIs REST, WebSockets o clientes MQTT. El dispositivo no debe exponer ninguna superficie de control remoto.
+- **Arquitectura no bloqueante:** Prohibido usar `delay()` dentro de `loop()` para lecturas de sensor, temporizador de anomalía, alarma sonora o teclado táctil. Todo el control temporal debe basarse en `millis()`.
+- **Arranque seguro (*fail-safe*):** Ejecutar `digitalWrite(PIN_RELE, LOW); pinMode(PIN_RELE, OUTPUT);` como primera instrucción de hardware en `setup()`.
 
-- [x] Pinout interno resuelto (ES3C35P)
-- [x] Diagrama de conexiones en protoboard + diagrama Wokwi (`docs/`)
-- [ ] Firmware Arduino IDE: FSM, UI, audio I2S, táctil
-- [ ] Web (opencode)
+## Hardware y Pinout Confirmado
 
-## Pinout
+**Placa:** Hosyond ESP32-S3 3.5" CYD Capacitive Touch (diseño **LCDWiki `ES3C35P`**), `ESP32S3 Dev Module`, Flash 16 MB (`Huge APP 3MB No OTA`), `OPI PSRAM`, `USB CDC On Boot: Enabled`.
 
-| Función | Pin | Notas |
-| --- | --- | --- |
-| DHT11 DATA | IO46 | Puerto JST IO (3.3V, GND, IO45, IO46); pull-up 4.7–10 kΩ |
-| Relé IN | IO45 | LOW = seguro (NC cerrado, carga encendida); HIGH = corte |
-| LCD QSPI | CS 10, SCK 12, D0 11, D1 13, D2 14, D3 9, BL 41 | ST77922, sin pin DC; RST = EN |
-| Táctil capacitivo | SDA IO38, SCL IO39, INT 47, RST 48 | I²C interno de la placa |
-| Audio (ES8311 + FM8002E) | I²C SDA 38 / SCL 39; I2S MCLK 17, BCLK 18, LRCK 21, DOUT 15, DIN 16, PA_EN 1 | PA_EN LOW habilita |
+### Pinout Interno (`ES3C35P`)
 
-> **Contradicción pendiente:** la especificación original (`docs/`) indica DHT11 en IO38 y
-> relé en IO39 usando el puerto I2C. En esta placa IO38/IO39 son el I²C interno compartido
-> por táctil (0x55) y códec ES8311 (0x18): usarlos para periféricos externos rompe el táctil
-> y el audio. Por eso el cable JST va al puerto IO. Falta actualizar la spec y el firmware.
+| Subsistema | Controlador / Bus | Pines ESP32-S3 |
+|---|---|---|
+| **LCD (320×480)** | `ST77922` por QSPI (sin pin DC) | `CS=10`, `SCK=12`, `D0=11`, `D1=13`, `D2=14`, `D3=9`, `BL=41` (PWM), `RST=EN` |
+| **Táctil Capacitivo** | I2C (`0x55`) | `SDA=IO38`, `SCL=IO39`, `INT=47`, `RST=48` |
+| **Audio / Speaker** | Códec `ES8311` (`0x18`) + Amp `FM8002E` | Control I2C: `SDA=IO38`, `SCL=IO39`; I2S: `MCLK=17`, `BCLK=18`, `LRCK=21`, `DOUT=15`, `DIN=16`, `PA_EN=1` (`LOW` habilita) |
 
-## Estructura
+### Pinout Externo (Puerto JST `IO`, lógica 3.3 V)
 
-```
-docs/            especificación, diagramas de armado y Wokwi
-firmware/        (pendiente, agy)
-```
+> **Advertencia de hardware:** No usar el puerto JST `I2C` (`IO38`/`IO39`) para periféricos externos, ya que comparte el bus I2C interno con la pantalla táctil y el códec de audio `ES8311`.
 
-## Documentos
+| Señal | Pin ESP32-S3 | Conexión Externa | Lógica |
+|---|---|---|---|
+| `PIN_RELE` | `IO45` | `1 kΩ` → Base `PN2222` → Relé 5V (`COM-NC`) + diodo flyback `1N4007` | `LOW` = estado seguro (carga encendida vía NC); `HIGH` = corte de emergencia |
+| `PIN_DHT` | `IO46` | Sensor `DHT11` alimentado a `3.3V` | Lectura cada `2000 ms` |
+| `SPEAKER` | Puerto JST 2-pin | Altavoz integrado en la placa | Alarma sonora intermitente no bloqueante vía I2S (`ES8311`) |
 
-- `docs/especificacion-tecnica.md` / `.pdf` — spec original
-- `docs/diagrama_protoboard.html` — guía visual de conexiones en protoboard
-- `docs/wokwi_diagram.json` — diagrama importable en wokwi.com (DHT22, relé, LED de carga, buzzer)
+## Requisitos Funcionales de la FSM
 
-## Colaboración
+- **Estados principales:** `ESTADO_NORMAL` y `ESTADO_ALARMA_BLOQUEADA`.
+- **Lectura DHT11 (RF-01):** Cada `2000 ms`, validando `isnan(t) || isnan(h)`. No disparar falsos positivos si falla la lectura; registrar en Serial (`115200` baudios) y mostrar aviso de error si falla 3 veces consecutivas.
+- **Detección anti-falsos positivos (RF-02):** `UMBRAL_TEMP_C = 28.0`, `TIEMPO_ANOMALIA_MS = 5000`. Requiere `>= 28.0 °C` continuos durante 5 s para transicionar a `ESTADO_ALARMA_BLOQUEADA`; si desciende antes de los 5 s, reiniciar el contador.
+- **Corte físico y alarma (RF-03):** En `ESTADO_ALARMA_BLOQUEADA`, fijar `PIN_RELE` en `HIGH`, emitir alarma intermitente no bloqueante por `SPEAKER` y mostrar la Vista de Alerta y Bloqueo.
+- **Desbloqueo por PIN (RF-04):** Mantener el bloqueo aunque la temperatura descienda. Teclado táctil con debounce (`200 ms`): `0–9` (máximo 4 dígitos enmascarados con `*`), `BORRAR` y `OK` contra `PIN_CORRECTO = "1234"`.
+- **Interfaz 320×480 sin parpadeo:** Redibujar la pantalla completa solo al cambiar de estado; dentro del mismo estado actualizar únicamente zonas dinámicas (temperatura, humedad, pre-alerta, máscara de PIN).
 
-Dos agentes trabajan este repo en paralelo; ver `AGENTS.md`.
+## Documentación de Conexiones
+
+- [Guía de armado en protoboard (HTML + SVG)](docs/diagrama_protoboard.html)
+- [Esquema de simulación Wokwi](docs/wokwi_diagram.json)

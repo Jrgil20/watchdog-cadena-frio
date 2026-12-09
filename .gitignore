@@ -1,9 +1,10 @@
 .DS_Store
 *.swp
-.pio/
+*.swo
+*~
 .vscode/
+.pio/
 build/
-node_modules/
-dist/
-.env
-.env.*
+*.bin
+*.elf
+*.map
