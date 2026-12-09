@@ -43,3 +43,27 @@ Monitor autónomo fuera de banda (*out-of-band*) basado en **ESP32-S3** que vigi
 
 - [Guía de armado en protoboard (HTML + SVG)](docs/diagrama_protoboard.html)
 - [Esquema de simulación Wokwi](docs/wokwi_diagram.json)
+
+## Flasheo rápido offline en laboratorio
+
+El binario queda precompilado en `firmware/build/` y toda la toolchain (`arduino-cli`, core `esp32:esp32`, librerías y `pyserial`) está cacheada en local sin depender de internet.
+
+1. Conectar la ESP32-S3 por **USB-C**.
+2. Ejecutar:
+
+```bash
+./firmware/flash.sh
+```
+
+- Flashea directamente el binario precompilado en `firmware/build/` sin esperar compilación y abre el monitor serie a `115200` baudios (fallback de PIN: `1234` + Enter).
+- Si editás código en el lab, recompilá offline con:
+
+```bash
+./firmware/flash.sh --rebuild
+```
+
+### Checklist de seguridad eléctrica (Arduino Mega como fuente de 5 V)
+
+- **Arduino Mega `5V` → SOLO** al riel `5V` del relé (`VCC` de bobina) y `COM` de la carga LED.
+- **Arduino Mega `GND` ↔ ESP32-S3 `GND`** obligatoriamente unidos (tierra común).
+- **NUNCA** conectar `5V` a `IO45`, `IO46`, `3.3V` ni a los pines I2C internos (`IO38`/`IO39`).
