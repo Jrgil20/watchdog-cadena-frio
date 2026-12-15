@@ -1,0 +1,9 @@
+Circuito funcional en Wokwi
+===========================
+
+https://wokwi.com/projects/482960920509855745
+
+Proyecto: "proyecto-watchdog-cadena-frio"
+Contenido: ESP32-S3 + DHT22 + modulo de rele (transistor pnp) + LED de carga + buzzer
+Fuentes en el repo: wokwi/diagram.json, wokwi/sketch.ino, wokwi/libraries.txt
+Guion de demo: wokwi/README.md
