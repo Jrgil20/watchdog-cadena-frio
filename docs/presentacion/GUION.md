@@ -1,6 +1,6 @@
 # Guion — Watchdog de Cadena de Frío
 
-Duración objetivo: **14:45** (límite 15:00).
+Duración objetivo: **14:25** (límite 15:00).
 
 **Reparto**: **A = Gabriel Castellano** · **B = Jesus Gil** (si lo prefieren al revés, se cambia en un minuto).
 
@@ -15,7 +15,7 @@ Criterios que se evalúan: Funcionalidad 40 % · Claridad técnica 30 % · Estru
 
 ---
 
-## 2 · El problema — 0:55 · A · [0:20 → 1:15]
+## 2 · El problema — 0:50 · A · [0:20 → 1:10]
 
 - Octubre–noviembre 2026, Europa: atacantes entran a controladores IoT de refrigeración expuestos a Internet.
 - Fuerzan **descongelados prolongados**: de ahí los ~50 °C sostenidos.
@@ -24,7 +24,7 @@ Criterios que se evalúan: Funcionalidad 40 % · Claridad técnica 30 % · Estru
 
 ---
 
-## 3 · La propuesta — 0:45 · A · [1:15 → 2:00]
+## 3 · La propuesta — 0:45 · A · [1:10 → 1:55]
 
 Recorrer los tres verbos:
 
@@ -36,7 +36,7 @@ Frase de cierre: **para volver atrás, alguien tiene que tocar la pantalla** (PI
 
 ---
 
-## 4 · Requisitos — 0:40 · B · [2:00 → 2:40]
+## 4 · Requisitos — 0:40 · B · [1:55 → 2:35]
 
 Tabla RF-01…RF-04 + RNF-01, de a una línea:
 
@@ -46,7 +46,7 @@ Tabla RF-01…RF-04 + RNF-01, de a una línea:
 
 ---
 
-## 5 · La placa — 0:50 · B · [2:40 → 3:30]
+## 5 · La placa — 0:50 · B · [2:35 → 3:25]
 
 - Hoseyond **ES3C35P**: ESP32-S3 con 16 MB flash y 8 MB PSRAM.
 - Pantalla **320×480 por QSPI** (ST77922), **táctil capacitivo** ST7123 por I²C, **códec ES8311** + amplificador FM8002E.
@@ -55,7 +55,7 @@ Tabla RF-01…RF-04 + RNF-01, de a una línea:
 
 ---
 
-## 6 · Lista de materiales — 0:40 · B · [3:30 → 4:10]
+## 6 · Lista de materiales — 0:40 · B · [3:25 → 4:05]
 
 Recorrer rápido, agrupando:
 
@@ -68,7 +68,7 @@ Recorrer rápido, agrupando:
 
 ---
 
-## 7 · Pinout — 0:55 · B · [4:10 → 5:05]
+## 7 · Pinout — 0:55 · B · [4:05 → 5:00]
 
 Punto fuerte de claridad técnica:
 
@@ -80,7 +80,7 @@ Punto fuerte de claridad técnica:
 
 ---
 
-## 8 · Conexiones I — 0:50 · B · [5:05 → 5:55]
+## 8 · Conexiones I — 0:45 · B · [5:00 → 5:45]
 
 Recorrer la mitad izquierda del diagrama en orden:
 
@@ -92,7 +92,7 @@ Recorrer la mitad izquierda del diagrama en orden:
 
 ---
 
-## 9 · Conexiones II — 0:50 · B · [5:55 → 6:45]
+## 9 · Conexiones II — 0:45 · B · [5:45 → 6:30]
 
 1. **Riel +5 V** → bobina 1 y **COM** del relé.
 2. **NC** → 330 Ω → LED rojo → GND. **NO queda libre**.
@@ -102,7 +102,17 @@ Recorrer la mitad izquierda del diagrama en orden:
 
 ---
 
-## 10 · Fail-safe — 0:50 · B · [6:45 → 7:35]
+## 10 · Conexiones III · el circuito en Wokwi — 0:35 · B · [6:30 → 7:05]
+
+- *"Y este es el mismo circuito armado en el simulador."*
+- **Mismos GPIO que la placa real**: IO46 al DHT y IO45 al relé — el firmware es el mismo.
+- Lo que cambia son las piezas, porque Wokwi no tiene las de la CYD: un **DHT22** hace de DHT11, el relé es un **módulo con transistor pnp** (equivalente al PN2222) y el **buzzer** reemplaza al speaker I²S.
+- Señalar el **LED rojo**: es la carga conectada en NC. El buzzer, abajo.
+- El táctil no existe en Wokwi: el PIN va por el monitor serie (se muestra en la lámina 16).
+
+---
+
+## 11 · Fail-safe — 0:50 · B · [7:05 → 7:55]
 
 Este es el argumento de ingeniería, decirlo despacio:
 
@@ -113,7 +123,7 @@ Este es el argumento de ingeniería, decirlo despacio:
 
 ---
 
-## 11 · Firmware · módulos — 0:35 · A · [7:35 → 8:10]
+## 12 · Firmware · módulos — 0:35 · A · [7:55 → 8:30]
 
 - `watchdog_cadena_frio.ino`: FSM y PIN.
 - `config.h`: pines, umbrales, tiempos (todo en un lugar).
@@ -126,7 +136,7 @@ Este es el argumento de ingeniería, decirlo despacio:
 
 ---
 
-## 12 · FSM — 1:00 · A · [8:10 → 9:10]
+## 13 · FSM — 0:55 · A · [8:30 → 9:25]
 
 Recorrer los tres estados con el dedo:
 
@@ -140,7 +150,7 @@ Recorrer los tres estados con el dedo:
 
 ---
 
-## 13 · UI táctil — 0:40 · A · [9:10 → 9:50]
+## 14 · UI táctil — 0:35 · A · [9:25 → 10:00]
 
 - **Vista normal**: temperatura grande, humedad, umbral y estado del relé `ACTIVO – NC`.
 - **Vista alarma**: banner rojo `ALERTA: POSIBLE SABOTAJE`, temperatura crítica, aviso de corte y teclado 0–9 / BORRAR / OK con PIN enmascarado.
@@ -149,33 +159,32 @@ Recorrer los tres estados con el dedo:
 
 ---
 
-## 14 · Demo en vivo — 2:45 · A · [9:50 → 12:35]
+## 15 · Demo en vivo — 2:30 · A · [10:00 → 12:30]
 
 **Antes de empezar**: prototipo encendido y estable; DHT a temperatura ambiente; monitor serie abierto (opcional); tener el link de Wokwi a mano.
 
 1. **Arranque seguro** (10 s): LED rojo encendido, pantalla en verde, `ACTIVO – NC`.
 2. **Rebote térmico** (25 s): acercar la mano/calor **menos de 5 s** y retirar → no debe disparar. *Esto demuestra el filtro anti-falsos-positivos.*
-3. **Disparo** (40 s): calentar sostenido hasta pasar los 28 °C → banner rojo, sirena, **clic del relé**: el LED se apaga. Señalar el LED apagado mientras suena.
-4. **Persistencia** (25 s): dejar enfriar el sensor. *"Podría bajar a 20 °C y seguiría bloqueado."*
-5. **PIN incorrecto** (20 s): `0000` + OK → rechazo; nada vuelve.
-6. **Desbloqueo** (30 s): `1234` + OK → la sirena calla, el LED vuelve, comienza la gracia de 30 s.
-7. **Cierre de demo** (15 s): *"el corte no fue una línea de código: fue un contacto que se abrió."*
+3. **Disparo** (35 s): calentar sostenido hasta pasar los 28 °C → banner rojo, sirena, **clic del relé**: el LED se apaga. Señalar el LED apagado mientras suena.
+4. **Persistencia** (20 s): dejar enfriar el sensor. *"Podría bajar a 20 °C y seguiría bloqueado."*
+5. **PIN incorrecto** (15 s): `0000` + OK → rechazo; nada vuelve.
+6. **Desbloqueo** (25 s): `1234` + OK → la sirena calla, el LED vuelve, comienza la gracia de 30 s.
+7. **Cierre de demo** (10 s): *"el corte no fue una línea de código: fue un contacto que se abrió."*
 
-**Si algo falla**: no improvisar con el hardware. Pasar a la lámina 15 (Wokwi) y seguir el mismo guion. Se dice y se sigue: *"por eso lo validamos también en simulación."*
+**Si algo falla**: no improvisar con el hardware. Pasar a la lámina 16 (Wokwi) y seguir el mismo guion. Se dice y se sigue: *"por eso lo validamos también en simulación."*
 
 ---
 
-## 15 · Simulación en Wokwi — 0:25 · A · [12:35 → 13:00]
+## 16 · Entorno de simulación · Wokwi — 0:20 · A · [12:30 → 12:50]
 
-- *"Y esto es lo que corre igual sin la placa."*
-- **Qué simula**: ESP32-S3 (DevKitC-1), DHT22 en IO46 (hace de DHT11), módulo de relé con `transistor: pnp` en IO45, LED rojo como carga NC, buzzer pasivo.
+- **Qué simula**: ESP32-S3 (DevKitC-1), DHT22 en IO46, módulo de relé con `transistor: pnp` en IO45, LED rojo como carga NC, buzzer pasivo.
 - **Qué no**: LCD 320×480, táctil ST7123 y códec I²S — por eso el altavoz pasa a buzzer y el teclado al monitor serie (`1234` + Enter).
 - Corrida verificada: 24.0 → 30.6 °C → PRE-ALERTA → a los 5 s `ESTADO_ALARMA_BLOQUEADA` → `Rele HIGH: contacto NC abierto, carga cortada`.
 - El QR y el link quedan en la lámina: es el plan B de la demo y el "entorno de simulación" de la entrega.
 
 ---
 
-## 16 · Validación — 0:45 · B · [13:00 → 13:45]
+## 17 · Validación — 0:40 · B · [12:50 → 13:30]
 
 - Ocho pruebas P1–P8, todas OK: arranque, rebote, disparo, persistencia, PIN incorrecto, desbloqueo, fallo de sensor y aislamiento de red.
 - **Hardware real (2026-12-09)**: LCD QSPI, táctil ST7123, audio ES8311 y DHT11 verificados; FSM y relé en banco.
@@ -184,7 +193,7 @@ Recorrer los tres estados con el dedo:
 
 ---
 
-## 17 · Conclusiones — 0:45 · A · [13:45 → 14:30]
+## 18 · Conclusiones — 0:40 · A · [13:30 → 14:10]
 
 - **Cumplido**: watchdog fuera de banda, fail-safe por diseño (reposo = seguro), desbloqueo exclusivamente físico.
 - **Limitaciones**: DHT11 ±2 °C y 1 °C de resolución; un solo sensor; carga simulada con LED; Wokwi no simula LCD/táctil/I²S.
@@ -192,10 +201,10 @@ Recorrer los tres estados con el dedo:
 
 ---
 
-## 18 · Cierre — 0:15 · A · [14:30 → 14:45]
+## 19 · Cierre — 0:15 · A · [14:10 → 14:25]
 
 - "Gracias." Repo y Wokwi en pantalla.
-- Invitar preguntas. Si preguntan por IO38/IO39 → responder con lámina 7. Si preguntan por el relé → lámina 10.
+- Invitar preguntas. Si preguntan por IO38/IO39 → responder con lámina 7. Si preguntan por el relé → lámina 11.
 
 ---
 
@@ -205,11 +214,11 @@ Recorrer los tres estados con el dedo:
 |---|---|---|
 | Contexto y propuesta | 1–3 | A |
 | Requisitos | 4 | B |
-| Hardware (placa, BOM, pinout, conexiones, fail-safe) | 5–10 | B |
-| Firmware (módulos, FSM, UI) | 11–13 | A |
-| Demo | 14 | A |
-| Simulación Wokwi | 15 | A |
-| Validación | 16 | B |
-| Conclusiones y cierre | 17–18 | A |
+| Hardware (placa, BOM, pinout, conexiones 1–3, fail-safe) | 5–11 | B |
+| Firmware (módulos, FSM, UI) | 12–14 | A |
+| Demo | 15 | A |
+| Simulación Wokwi | 16 | A |
+| Validación | 17 | B |
+| Conclusiones y cierre | 18–19 | A |
 
-Tiempo total: **14:45**. Si vas con reloj y llegás a 12:30 en la lámina 14, acortá el paso 2 (rebote) a 15 s.
+Tiempo total: **14:25**. Si vas con reloj y llegás a 10:00 en la lámina 15, venís bien.
