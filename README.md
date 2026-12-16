@@ -288,7 +288,7 @@ watchdog-cadena-frio/
 │   ├── build/                  # binarios precompilados para flasheo offline
 │   └── flash.sh
 ├── wokwi/                      # simulación (diagrama, sketch y librerías)
-├── docs/                       # especificación, diagrama de armado y JSON Wokwi
+├── docs/                       # informe final, especificación, diagramas y presentación
 ├── LAB_RUNBOOK.md              # guía operativa de laboratorio
 ├── AGENTS.md                   # reglas de colaboración de herramientas
 └── README.md
@@ -296,6 +296,7 @@ watchdog-cadena-frio/
 
 **Documentos del proyecto.**
 
+- [`docs/informe.md`](docs/informe.md) / [`.pdf`](docs/informe.pdf) — informe final del proyecto
 - [`docs/especificacion-tecnica.md`](docs/especificacion-tecnica.md) / [`.pdf`](docs/especificacion-tecnica.pdf) — especificación técnica original
 - [`docs/diagrama_protoboard.html`](docs/diagrama_protoboard.html) — guía visual de conexiones
 - [`LAB_RUNBOOK.md`](LAB_RUNBOOK.md) — runbook de laboratorio y solución de problemas
