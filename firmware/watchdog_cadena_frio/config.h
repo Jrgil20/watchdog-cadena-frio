@@ -43,6 +43,21 @@ constexpr int AUDIO_I2S_LRCK      = 21;
 constexpr int AUDIO_I2S_DOUT      = 15;
 constexpr int AUDIO_I2S_DIN       = 16;
 
+// --- Optional Offline Event Log (ES3C35P built-in microSD / SD_MMC) ---
+// Disabled by default because the physical ES3C35P board is not currently
+// available for hardware validation. In Wokwi, SD logging runs over SPI.
+// Pins per LCDWiki ES3C35P schematic (CLK=5, CMD=4, D0=6, D1=7, D2=2, D3=3).
+#ifndef ENABLE_SD_LOG
+#define ENABLE_SD_LOG 0
+#endif
+constexpr char SD_LOG_PATH[]  = "/eventos.csv";
+constexpr int SD_MMC_CLK_PIN  = 5;
+constexpr int SD_MMC_CMD_PIN  = 4;
+constexpr int SD_MMC_D0_PIN   = 6;
+constexpr int SD_MMC_D1_PIN   = 7;
+constexpr int SD_MMC_D2_PIN   = 2;
+constexpr int SD_MMC_D3_PIN   = 3;
+
 // --- Safety FSM Parameters ---
 constexpr float UMBRAL_TEMP_C                   = 28.0f;
 constexpr unsigned long TIEMPO_ANOMALIA_MS      = 5000UL;
