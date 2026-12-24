@@ -9,6 +9,7 @@
 #include "audio_alarm.h"
 #include "config.h"
 #include "display_ui.h"
+#include "event_log.h"
 #include "touch_driver.h"
 #include <Arduino.h>
 #include <DHT.h>
@@ -65,6 +66,8 @@ static void transicionarAlarma(unsigned long ahoraMs) {
   Serial.println("[FSM] >>> ESTADO_ALARMA_BLOQUEADA");
   Serial.println("[FSM] Rele IO45=HIGH (NC abierto, carga cortada)");
   Serial.println("[FSM] Ingrese PIN en pantalla tactil (o 1234 + Enter por Serial)");
+  eventLogRecord(ahoraMs, "ALARMA_BLOQUEADA", tempActual, humActual, true,
+                 "corte_rele");
 }
 
 static void validarPin(unsigned long ahoraMs) {
@@ -89,11 +92,14 @@ static void validarPin(unsigned long ahoraMs) {
     uiDrawStateScreen(estadoActual, tempActual, humActual, false, 0,
                       errorSensorActivo, "", false, TIEMPO_GRACIA_POST_PIN_MS);
     Serial.println("[PIN] Correcto: alarma detenida, rele IO45=LOW, gracia 30 s");
+    eventLogRecord(ahoraMs, "PIN_OK", tempActual, humActual, false, "gracia_30s");
   } else {
     pinIngresado = "";
     pinRechazado = true;
     uiUpdateAlarmDynamic(tempActual, "", true);
     Serial.println("[PIN] INCORRECTO: corte fisico y alarma permanecen activos");
+    eventLogRecord(ahoraMs, "PIN_FAIL", tempActual, humActual, true,
+                   "bloqueo_activo");
   }
 }
 
@@ -167,6 +173,11 @@ static void leerSensorDht() {
     Serial.printf("[SENSOR] Lectura invalida (%u/%u)\n",
                   fallosConsecutivos, MAX_SENSOR_FAILS);
     if (fallosConsecutivos >= MAX_SENSOR_FAILS) {
+      if (!errorSensorActivo) {
+        eventLogRecord(millis(), "SENSOR_ERROR", tempActual, humActual,
+                       estadoActual == ESTADO_ALARMA_BLOQUEADA,
+                       "3_fallos_consecutivos");
+      }
       errorSensorActivo = true;
     }
     return;
@@ -174,6 +185,8 @@ static void leerSensorDht() {
 
   if (errorSensorActivo) {
     Serial.println("[SENSOR] Lectura DHT11 recuperada");
+    eventLogRecord(millis(), "SENSOR_OK", t, h,
+                   estadoActual == ESTADO_ALARMA_BLOQUEADA, "recuperado");
   }
   fallosConsecutivos = 0;
   errorSensorActivo = false;
@@ -191,6 +204,8 @@ static void evaluarAnomalia(unsigned long ahoraMs) {
     if (elapsedGracia >= TIEMPO_GRACIA_POST_PIN_MS) {
       enGraciaPostPin = false;
       Serial.println("[FSM] Periodo de gracia finalizado; vigilancia activa");
+      eventLogRecord(ahoraMs, "GRACIA_FIN", tempActual, humActual, false,
+                     "vigilancia_activa");
     } else {
       enSobretemp = false;
       graceRemMs = TIEMPO_GRACIA_POST_PIN_MS - elapsedGracia;
@@ -204,6 +219,8 @@ static void evaluarAnomalia(unsigned long ahoraMs) {
         inicioSobretempMs = ahoraMs;
         Serial.printf("[FSM] PRE-ALERTA: %.1f C >= %.1f C; contando %lu ms\n",
                       tempActual, UMBRAL_TEMP_C, TIEMPO_ANOMALIA_MS);
+        eventLogRecord(ahoraMs, "PRE_ALERTA", tempActual, humActual, false,
+                       "inicio_conteo");
       } else if (ahoraMs - inicioSobretempMs >= TIEMPO_ANOMALIA_MS) {
         transicionarAlarma(ahoraMs);
         return;
@@ -212,6 +229,8 @@ static void evaluarAnomalia(unsigned long ahoraMs) {
       enSobretemp = false;
       Serial.printf("[FSM] Anomalia descartada: %.1f C < %.1f C antes de %lu ms\n",
                     tempActual, UMBRAL_TEMP_C, TIEMPO_ANOMALIA_MS);
+      eventLogRecord(ahoraMs, "PRE_ALERTA_CANCEL", tempActual, humActual, false,
+                     "rebote_termico");
     }
   }
 
@@ -237,6 +256,8 @@ void setup() {
   uiInit();
   touchInit();
   audioInit();
+  eventLogInit();
+  eventLogRecord(millis(), "BOOT", NAN, NAN, false, "rele_low_seguro");
 
   uiDrawStateScreen(estadoActual, tempActual, humActual, false, 0, false, "", false);
   ultimaLecturaMs = millis();

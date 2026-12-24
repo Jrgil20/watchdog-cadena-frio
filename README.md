@@ -193,6 +193,7 @@ stateDiagram-v2
 | `firmware/watchdog_cadena_frio/display_ui.cpp/.h` | Driver QSPI `ST77922`, framebuffer y vistas |
 | `firmware/watchdog_cadena_frio/touch_driver.cpp/.h` | Táctil `ST7123` (`0x55`), debounce 120 ms y detección de soltado |
 | `firmware/watchdog_cadena_frio/audio_alarm.cpp/.h` | Tono de alarma I²S por `ES8311` |
+| `firmware/watchdog_cadena_frio/event_log.cpp/.h` | Registro persistente opcional en microSD (`SD_MMC`, `ENABLE_SD_LOG=0` por defecto) |
 | `firmware/flash.sh` | Flasheo offline del binario precompilado y monitor serie |
 
 ### 5.2 Configuración de compilación (Arduino IDE / `arduino-cli`)
@@ -239,9 +240,14 @@ Fallback de desbloqueo por monitor serie: `1234` + Enter.
 Proyecto guardado: <https://wokwi.com/projects/482960920509855745>
 
 La simulación reproduce la FSM completa sobre hardware simplificado (DHT22, módulo de
-relé, LED de carga y buzzer) porque Wokwi no simula la LCD, el táctil ni el códec I²S de
-la CYD. El relé simulado usa `transistor: "pnp"` para que `HIGH` corte la carga, igual
-que la etapa `PN2222` real. Archivos y guion de demo en [`wokwi/README.md`](wokwi/README.md).
+relé, LED de carga, buzzer y tarjeta microSD por SPI) porque Wokwi no simula la LCD, el
+táctil ni el códec I²S de la CYD. El relé simulado usa `transistor: "pnp"` para que
+`HIGH` corte la carga, igual que la etapa `PN2222` real. La microSD virtual registra
+eventos en `/eventos.csv` (consultables con `log` + Enter en el monitor serie). En la
+ES3C35P real, `IO10–IO13` los ocupa la LCD QSPI, por lo que `event_log.cpp` usa
+`SD_MMC` (`CLK=5`, `CMD=4`, `D0=6`, `D1=7`, `D2=2`, `D3=3`) y queda desactivado por
+defecto (`ENABLE_SD_LOG=0`) mientras no se cuente con la placa física para validarlo.
+Archivos y guion de demo en [`wokwi/README.md`](wokwi/README.md).
 
 ---
 
@@ -314,7 +320,7 @@ mantienen el comportamiento *fail-safe* incluso ante fallos del sensor.
 Líneas de trabajo futuro:
 
 1. Redundancia de sensores con votación por mayoría.
-2. Registro persistente de eventos en microSD (sin red).
+2. Validar en hardware físico (cuando vuelva a haber una placa ES3C35P) el registro persistente en microSD vía `SD_MMC` (`ENABLE_SD_LOG=1`).
 3. Watchdog de hardware externo y respaldo de energía.
 4. Encapsulado y validación sobre una carga de refrigeración real.
 
@@ -328,3 +334,9 @@ Líneas de trabajo futuro:
 4. Moon On Our Nation. *Arduino_GFX Library*. <https://github.com/moononournation/Arduino_GFX>
 5. Adafruit. *DHT11/DHT22 Sensor Tutorial*. <https://learn.adafruit.com/dht>
 6. Wokwi. *Documentation*. <https://docs.wokwi.com>
+
+---
+
+## 11. Licencia
+
+Distribuido bajo la licencia [MIT](LICENSE). Copyright (c) 2026 Jrgil20.
